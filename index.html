@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Focus Realm RPG</title>
+  <style>
+    :root {
+      --purple: #6c5ce7;
+      --light-purple: #a29bfe;
+      --yellow: #ffeaa7;
+      --green: #55efc4;
+      --pink: #ff7675;
+      --red: #ff2d55;
+      --dark: #2d3436;
+      --bg: #ecebfe;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; touch-action: manipulation; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--dark); padding-bottom: 100px; }
+
+    /* TOP HUD */
+    .top-bar { background: #fff; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid var(--dark); position: sticky; top: 0; z-index: 100; }
+    .stat-badge { padding: 8px 14px; border-radius: 14px; font-weight: 900; font-size: 1rem; border: 2.5px solid var(--dark); box-shadow: 2px 2px 0 var(--dark); }
+    .purple { background: var(--light-purple); } .green { background: var(--green); } .yellow { background: var(--yellow); }
+
+    /* CONTAINERS & CARDS */
+    .content-container { max-width: 500px; margin: 0 auto; padding: 18px; }
+    .page { display: none; } .page.active { display: block; }
+
+    .card { background: #fff; border-radius: 24px; padding: 20px; margin-bottom: 16px; border: 3px solid var(--dark); box-shadow: 0 8px 0 var(--dark); }
+    .mascot-box { text-align: center; padding: 18px; background: var(--light-purple); border-radius: 20px; border: 3px solid var(--dark); margin-bottom: 16px; }
+    
+    /* AVATARS & ICONS */
+    .profile-pic { width: 85px; height: 85px; border-radius: 50%; border: 3px solid var(--dark); object-fit: cover; margin: 0 auto 8px auto; display: block; }
+    .emoji-avatar { font-size: 5rem; margin-bottom: 8px; text-align: center; line-height: 1; }
+
+    /* BARS */
+    .bar-bg { height: 20px; background: #f1f2f6; border-radius: 12px; border: 2.5px solid var(--dark); overflow: hidden; margin: 10px 0; }
+    .bar-fill { height: 100%; width: 0%; background: var(--green); transition: width 0.3s; }
+
+    /* SLOTS GRID */
+    .slots-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 12px; }
+    .slot { aspect-ratio: 1; background: #f1f2f6; border: 3px dashed #b2bec3; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 1.5rem; }
+    .slot.filled { background: var(--green); border: 3px solid var(--dark); box-shadow: 0 4px 0 var(--dark); }
+
+    /* LEADERBOARD */
+    .leader-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: #f1f2f6; border: 2.5px solid var(--dark); border-radius: 16px; margin-bottom: 10px; font-weight: 800; font-size: 1rem; }
+    .leader-rank { font-size: 1.4rem; width: 35px; }
+    .leader-info { flex-grow: 1; text-align: left; margin-left: 10px; }
+
+    /* BUTTONS & INPUTS */
+    .btn { width: 100%; padding: 14px; border-radius: 18px; border: 3px solid var(--dark); font-weight: 900; font-size: 1rem; cursor: pointer; box-shadow: 0 6px 0 var(--dark); margin-top: 8px; }
+    .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--dark); }
+    .btn-purple { background: var(--purple); color: #fff; }
+    .btn-yellow { background: var(--yellow); }
+    .btn-pink { background: var(--pink); color: #fff; }
+    .btn-green { background: var(--green); }
+
+    input { width: 100%; padding: 14px; border-radius: 16px; border: 3px solid var(--dark); margin: 8px 0; font-weight: 800; font-size: 1rem; }
+    .sub-text { font-size: 0.9rem; color: #636e72; }
+    .hidden { display: none !important; }
+
+    /* BOTTOM NAV FIXES FOR SMALL ICONS */
+    .bottom-nav { position: fixed; bottom: 0; left: 0; width: 100%; background: #fff; display: flex; justify-content: space-around; padding: 12px 0 16px 0; border-top: 3.5px solid var(--dark); z-index: 200; }
+    .nav-btn { background: none; border: none; color: #b2bec3; font-weight: 900; font-size: 0.85rem; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .nav-icon { font-size: 1.8rem; line-height: 1; }
+    .nav-btn.active { color: var(--purple); }
+  </style>
+</head>
+<body>
+
+  <!-- TOP HUD -->
+  <header class="top-bar">
+    <div class="stat-badge purple">⚡ Lvl <span id="hud-lvl">1</span></div>
+    <div class="stat-badge green">✨ <span id="hud-xp">0</span>/100 XP</div>
+    <div class="stat-badge yellow">🪙 <span id="hud-coins">0</span></div>
+  </header>
+
+  <main class="content-container">
+    <!-- HOME PAGE -->
+    <section id="page-dashboard" class="page active">
+      <div class="mascot-box">
+        <img id="user-avatar-img" class="profile-pic hidden" alt="Profile">
+        <div id="user-avatar-display" class="emoji-avatar">👤</div>
+        <h2 id="username-display">Guest</h2>
+        <p id="user-email-display" class="sub-text"></p>
+
+        <div style="margin-top: 12px;">
+          <button id="google-login-btn" class="btn btn-purple">🔑 Sign in with Google</button>
+          <button id="google-logout-btn" class="btn btn-pink hidden">🚪 Sign Out</button>
+        </div>
+
+        <div class="bar-bg">
+          <div id="xp-bar" class="bar-fill"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>📦 Storage Slots</h3>
+        <p class="sub-text">1 Slot = 25m Focus Session</p>
+        <div class="slots-grid" id="slots-container"></div>
+      </div>
+    </section>
+
+    <!-- FOCUS VAULT -->
+    <section id="page-timer" class="page">
+      <div class="card" style="text-align:center; background:var(--yellow);">
+        <h3>⏱️ Focus Vault</h3>
+        <div style="font-size:4rem; font-weight:900; margin:18px 0;" id="timer-display">25:00</div>
+        <button class="btn btn-purple" id="start-btn">START FOCUS RUN</button>
+        <button class="btn btn-pink hidden" id="fail-btn">GIVE UP (-15 XP)</button>
+      </div>
+    </section>
+
+    <!-- ARENA & LEADERBOARD -->
+    <section id="page-arena" class="page">
+      <div class="card">
+        <h3>🏆 Global Leaderboard</h3>
+        <p class="sub-text" style="margin-bottom:12px;">Top players synced via Firebase</p>
+        <div id="leaderboard-list">
+          <p class="sub-text" style="text-align:center; padding: 12px;">No entries registered yet.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- QUESTS -->
+    <section id="page-quests" class="page">
+      <div class="card">
+        <h3>🎯 Daily Quests</h3>
+        <input type="text" id="quest-input" placeholder="Enter quest description...">
+        <button class="btn btn-green" id="add-quest-btn">Add Quest (+20 XP)</button>
+        <div id="quest-list" style="margin-top:14px;"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- BOTTOM NAVIGATION -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-target="dashboard">
+      <span class="nav-icon">📊</span>
+      <span>Home</span>
+    </button>
+    <button class="nav-btn" data-target="timer">
+      <span class="nav-icon">⏱️</span>
+      <span>Focus</span>
+    </button>
+    <button class="nav-btn" data-target="arena">
+      <span class="nav-icon">🏆</span>
+      <span>Arena</span>
+    </button>
+    <button class="nav-btn" data-target="quests">
+      <span class="nav-icon">🎯</span>
+      <span>Quests</span>
+    </button>
+  </nav>
+
+  <!-- FIREBASE ENGINE -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, collection, query, orderBy, limit, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT_ID.appspot.com",
+      messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const provider = new GoogleAuthProvider();
+
+    const state = { uid: null, username: "Guest", xp: 0, lvl: 1, coins: 0, slots: 0, quests: [] };
+
+    async function syncUserData() {
+      if (!state.uid) return;
+      await setDoc(doc(db, "users", state.uid), {
+        username: state.username,
+        xp: state.xp,
+        lvl: state.lvl,
+        coins: state.coins,
+        slots: state.slots,
+        quests: state.quests,
+        updatedAt: Date.now()
+      }, { merge: true });
+    }
+
+    async function loadUserData(uid) {
+      const userDoc = await getDoc(doc(db, "users", uid));
+      if (userDoc.exists()) {
+        const data = userDoc.data();
+        state.xp = data.xp || 0;
+        state.lvl = data.lvl || 1;
+        state.coins = data.coins || 0;
+        state.slots = data.slots || 0;
+        state.quests = data.quests || [];
+      }
+      render();
+    }
+
+    function render() {
+      document.getElementById('hud-lvl').innerText = state.lvl;
+      document.getElementById('hud-xp').innerText = state.xp;
+      document.getElementById('hud-coins').innerText = state.coins;
+      document.getElementById('xp-bar').style.width = state.xp + '%';
+      document.getElementById('username-display').innerText = state.username;
+
+      const container = document.getElementById('slots-container');
+      container.innerHTML = '';
+      for (let i = 0; i < 8; i++) {
+        const slot = document.createElement('div');
+        slot.className = `slot ${i < state.slots ? 'filled' : ''}`;
+        slot.innerText = i < state.slots ? '⚡' : (i + 1);
+        container.appendChild(slot);
+      }
+
+      const qList = document.getElementById('quest-list');
+      qList.innerHTML = '';
+      state.quests.forEach((q, idx) => {
+        const card = document.createElement('div');
+        card.style.cssText = "display:flex; justify-content:space-between; align-items:center; background:#f1f2f6; border:2.5px solid var(--dark); padding:12px; border-radius:14px; margin-bottom:10px; font-weight:800;";
+        card.innerHTML = `<span>${q}</span>`;
+        
+        const btn = document.createElement('button');
+        btn.className = "btn btn-yellow";
+        btn.style.cssText = "width:auto; padding:8px 14px; margin:0;";
+        btn.innerText = "Done";
+        btn.onclick = () => {
+          state.quests.splice(idx, 1);
+          state.coins += 5;
+          gainXP(20);
+        };
+
+        card.appendChild(btn);
+        qList.appendChild(card);
+      });
+    }
+
+    function gainXP(amt) {
+      state.xp += amt;
+      if (state.xp >= 100) { state.lvl++; state.xp -= 100; alert(`🎉 LEVEL UP! Level ${state.lvl}`); }
+      render();
+      syncUserData();
+    }
+
+    function listenToLeaderboard() {
+      const q = query(collection(db, "users"), orderBy("lvl", "desc"), limit(10));
+      onSnapshot(q, (snapshot) => {
+        const list = document.getElementById('leaderboard-list');
+        list.innerHTML = '';
+        if (snapshot.empty) {
+          list.innerHTML = '<p class="sub-text" style="text-align:center; padding:12px;">No entries registered yet.</p>';
+          return;
+        }
+        let rank = 1;
+        snapshot.forEach((doc) => {
+          const data = doc.data();
+          const medals = ['🥇', '🥈', '🥉'];
+          const row = document.createElement('div');
+          row.className = 'leader-row';
+          row.innerHTML = `
+            <span class="leader-rank">${medals[rank - 1] || rank}</span>
+            <span class="leader-info">${data.username || 'Anonymous'}</span>
+            <span>Lvl ${data.lvl || 1}</span>
+          `;
+          list.appendChild(row);
+          rank++;
+        });
+      });
+    }
+
+    onAuthStateChanged(auth, async (user) => {
+      const loginBtn = document.getElementById('google-login-btn');
+      const logoutBtn = document.getElementById('google-logout-btn');
+      const avatarImg = document.getElementById('user-avatar-img');
+      const avatarEmoji = document.getElementById('user-avatar-display');
+      const emailDisplay = document.getElementById('user-email-display');
+
+      if (user) {
+        state.uid = user.uid;
+        state.username = user.displayName || "Hero";
+        emailDisplay.innerText = user.email || '';
+
+        if (user.photoURL) {
+          avatarImg.src = user.photoURL;
+          avatarImg.classList.remove('hidden');
+          avatarEmoji.classList.add('hidden');
+        }
+
+        loginBtn.classList.add('hidden');
+        logoutBtn.classList.remove('hidden');
+
+        await loadUserData(user.uid);
+        await syncUserData();
+        listenToLeaderboard();
+      } else {
+        state.uid = null;
+        state.username = "Guest";
+        state.xp = 0; state.lvl = 1; state.coins = 0; state.slots = 0; state.quests = [];
+        emailDisplay.innerText = '';
+        avatarImg.classList.add('hidden');
+        avatarEmoji.classList.remove('hidden');
+
+        loginBtn.classList.remove('hidden');
+        logoutBtn.classList.add('hidden');
+
+        render();
+      }
+    });
+
+    document.getElementById('google-login-btn').onclick = () => signInWithPopup(auth, provider);
+    document.getElementById('google-logout-btn').onclick = () => signOut(auth);
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', function() {
+        const target = this.getAttribute('data-target');
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(`page-${target}`).classList.add('active');
+        this.classList.add('active');
+      });
+    });
+
+    let timer = null, seconds = 1500;
+    document.getElementById('start-btn').onclick = () => {
+      document.getElementById('start-btn').classList.add('hidden');
+      document.getElementById('fail-btn').classList.remove('hidden');
+
+      timer = setInterval(() => {
+        seconds--;
+        let m = Math.floor(seconds / 60), s = seconds % 60;
+        document.getElementById('timer-display').innerText = `${m}:${s < 10 ? '0' : ''}${s}`;
+        if (seconds <= 0) {
+          clearInterval(timer);
+          alert("Run complete!");
+          state.slots = Math.min(8, state.slots + 1);
+          gainXP(25);
+          resetTimer();
+        }
+      }, 1000);
+    };
+
+    document.getElementById('fail-btn').onclick = () => {
+      if (confirm("Give up? You lose 15 XP.")) {
+        state.xp = Math.max(0, state.xp - 15);
+        resetTimer();
+        render();
+        syncUserData();
+      }
+    };
+
+    function resetTimer() {
+      clearInterval(timer);
+      seconds = 1500;
+      document.getElementById('timer-display').innerText = '25:00';
+      document.getElementById('start-btn').classList.remove('hidden');
+      document.getElementById('fail-btn').classList.add('hidden');
+    }
+
+    document.getElementById('add-quest-btn').onclick = () => {
+      const v = document.getElementById('quest-input').value.trim();
+      if (v) {
+        state.quests.push(v);
+        document.getElementById('quest-input').value = '';
+        render();
+        syncUserData();
+      }
+    };
+
+    render();
+  </script>
+</body>
+</html>
